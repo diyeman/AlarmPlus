@@ -1,0 +1,7 @@
+<resources>
+    <string name="app_name">闹钟增强</string>
+    <string name="module_description">在小米时钟的闹钟编辑页设置位置限制。位置不确定时照常响铃。</string>
+    <string-array name="scope">
+        <item>com.android.deskclock</item>
+    </string-array>
+</resources>

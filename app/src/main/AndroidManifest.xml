@@ -1,0 +1,20 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
+    <queries>
+        <package android:name="com.android.deskclock" />
+        <package android:name="com.miui.securityadd" />
+    </queries>
+    <application android:label="@string/app_name" android:allowBackup="false" android:icon="@drawable/ic_alarmplus">
+        <activity android:name=".RuleActivity" android:exported="true"
+            android:theme="@style/RuleTheme" android:excludeFromRecents="true"
+            android:windowSoftInputMode="adjustResize" />
+        <provider android:name=".DecisionProvider" android:authorities="dev.alarmplus.decision"
+            android:exported="false" android:grantUriPermissions="true" />
+        <meta-data android:name="xposedmodule" android:value="true" />
+        <meta-data android:name="xposeddescription" android:value="@string/module_description" />
+        <meta-data android:name="xposedminversion" android:value="93" />
+        <meta-data android:name="xposedscope" android:resource="@array/scope" />
+    </application>
+</manifest>
