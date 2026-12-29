@@ -1,12 +1,15 @@
 package dev.alarmplus
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.background
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import androidx.compose.foundation.rememberScrollState
@@ -22,7 +25,6 @@ import top.yukonga.miuix.kmp.window.WindowDialog
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.Divider
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
@@ -62,7 +64,6 @@ internal fun RuleScreen(
             topBar = {
                 TopAppBar(
                     title = "位置限制",
-                    expandable = false,
                     navigationIcon = {
                         TextButton(text = "取消", onClick = onCancel)
                     },
@@ -184,7 +185,13 @@ private fun PreferenceCard(content: @Composable () -> Unit) {
 
 @Composable
 private fun PreferenceDivider() {
-    Divider(modifier = Modifier.padding(start = 16.dp, end = 16.dp))
+    Box(
+        modifier = Modifier
+            .padding(start = 16.dp, end = 16.dp)
+            .fillMaxWidth()
+            .height(1.dp)
+            .background(MiuixTheme.colorScheme.dividerLine),
+    )
 }
 
 internal class RuleDialog(
