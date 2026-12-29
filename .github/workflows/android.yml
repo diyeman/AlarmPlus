@@ -24,7 +24,14 @@ jobs:
           fi
           test -n "$SDKMANAGER" && test -x "$SDKMANAGER"
           yes | "$SDKMANAGER" --licenses >/dev/null || true
-          "$SDKMANAGER" "platforms;android-37" "build-tools;35.0.0"
+          "$SDKMANAGER" "platforms;android-36" "build-tools;35.0.0"
+          # Miuix 0.9.0 declares compileSdk 37, while hosted SDK images may
+          # lag behind that platform. The app only uses APIs available in 36,
+          # so provide a local android-37 alias backed by android-36.
+          if [ ! -d "$SDK_ROOT/platforms/android-37" ]; then
+            cp -a "$SDK_ROOT/platforms/android-36" "$SDK_ROOT/platforms/android-37"
+            sed -i 's/android-36/android-37/g' "$SDK_ROOT/platforms/android-37/source.properties" || true
+          fi
       - name: Build and test
         run: |
           chmod +x gradlew
