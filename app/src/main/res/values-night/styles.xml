@@ -1,6 +1,0 @@
-<resources>
-    <style name="RuleTheme" parent="android:style/Theme.Material.NoActionBar">
-        <item name="android:windowBackground">#000000</item>
-        <item name="android:fontFamily">sans</item>
-    </style>
-</resources>

@@ -5,6 +5,8 @@
 **/build/
 local.properties
 work/
+artifacts/
 *.apk
 *.jks
 *.keystore
+.workbuddy/

@@ -2,11 +2,9 @@ package dev.alarmplus
 
 import android.Manifest
 import android.content.Context
-import android.content.Intent
 import android.content.pm.PackageManager
 import android.location.Location
 import android.location.LocationManager
-import android.net.Uri
 import android.os.CancellationSignal
 import android.os.SystemClock
 import android.security.keystore.KeyGenParameterSpec
@@ -21,19 +19,24 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
-internal const val CLOCK = "com.android.deskclock"
-internal const val MODULE = "dev.alarmplus"
-internal const val READ = Intent.FLAG_GRANT_READ_URI_PERMISSION
-internal val decisionUri: Uri get() = Uri.parse("content://dev.alarmplus.decision/check")
-
 internal data class Place(val name: String, val lat: Double, val lon: Double) {
     init {
         require(lat in -90.0..90.0 && lon in -180.0..180.0 && name.isNotBlank())
     }
 }
 
+internal data class BluetoothRule(val address: String, val name: String, val ringWhenConnected: Boolean)
+
+internal data class Conditions(val fence: Fence?, val bluetooth: BluetoothRule?) {
+    init { require(fence != null || bluetooth != null) }
+
+    fun decide(location: Location?, connected: Boolean?) = LocationPolicy.combine(
+        if (location != null && fence != null) fence.decide(location) else LocationPolicy.Decision.RING,
+        bluetooth?.ringWhenConnected, connected)
+}
+
 internal data class Fence(val place: Place, val mode: LocationPolicy.Mode, val radius: Int) {
-    init { require(radius in 50..50000) }
+    init { require(radius in LocationPolicy.MIN_RADIUS..LocationPolicy.MAX_RADIUS) }
 
     fun distance(location: Location): Double {
         val out = FloatArray(1)
@@ -41,7 +44,7 @@ internal data class Fence(val place: Place, val mode: LocationPolicy.Mode, val r
         return out[0].toDouble()
     }
 
-    fun decide(location: Location): LocationPolicy.Decision =
+    fun decide(location: Location) =
         LocationPolicy.decide(LocationPolicy.Rule(mode, radius.toDouble()),
             LocationPolicy.Fix(distance(location), location.accuracy.toDouble(), age(location)))
 }
@@ -60,26 +63,35 @@ internal object Vault {
         }.generateKey()
     }
 
-    fun pack(f: Fence): String {
-        val json = JSONObject().put("name", f.place.name).put("lat", f.place.lat)
-            .put("lon", f.place.lon).put("mode", f.mode.name).put("radius", f.radius)
+    fun pack(rule: Conditions): String {
+        val json = JSONObject()
+        rule.fence?.let { f ->
+            json.put("name", f.place.name).put("lat", f.place.lat)
+                .put("lon", f.place.lon).put("mode", f.mode.name).put("radius", f.radius)
+        }
+        rule.bluetooth?.let { json.put("btAddress", it.address).put("btName", it.name)
+            .put("btRingConnected", it.ringWhenConnected) }
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.ENCRYPT_MODE, key())
         val bytes = cipher.iv + cipher.doFinal(json.toString().toByteArray())
-        val label = if (f.mode == LocationPolicy.Mode.INSIDE_ONLY) "范围内" else "范围外"
-        return "$label · ${f.radius} 米|" + Base64.encodeToString(bytes, Base64.NO_WRAP)
+        return ConditionText.label(rule) + "|" + Base64.encodeToString(bytes, Base64.NO_WRAP)
     }
 
-    fun unpack(token: String): Fence {
+    fun unpack(token: String): Conditions {
         require(token.length in 32..4096)
         val bytes = Base64.decode(token.substringAfter('|'), Base64.NO_WRAP)
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, bytes, 0, 12))
         val json = JSONObject(String(cipher.doFinal(bytes, 12, bytes.size - 12), Charsets.UTF_8))
-        return Fence(Place(json.getString("name"), json.getDouble("lat"), json.getDouble("lon")),
-            LocationPolicy.Mode.valueOf(json.getString("mode")), json.getInt("radius"))
+        val bluetooth = if (json.has("btAddress")) BluetoothRule(json.getString("btAddress"),
+            json.optString("btName", "蓝牙设备"), json.optBoolean("btRingConnected", true)) else null
+        val fence = if (json.has("mode")) Fence(Place(json.getString("name"), json.getDouble("lat"), json.getDouble("lon")),
+            LocationPolicy.Mode.valueOf(json.getString("mode")), json.getInt("radius")) else null
+        return Conditions(fence, bluetooth)
     }
 }
+
+
 
 internal fun Context.allowed(permission: String) =
     checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
@@ -87,6 +99,7 @@ internal fun Context.allowed(permission: String) =
 internal fun Context.ready() = allowed(Manifest.permission.ACCESS_FINE_LOCATION) &&
     allowed(Manifest.permission.ACCESS_BACKGROUND_LOCATION) &&
     getSystemService(LocationManager::class.java).isLocationEnabled
+
 
 internal fun age(l: Location) =
     (SystemClock.elapsedRealtimeNanos() - l.elapsedRealtimeNanos) / 1_000_000L
@@ -119,6 +132,7 @@ internal fun Context.locate(waitMs: Long): Location? {
         signal.cancel()
     }
     return synchronized(candidates) {
-        candidates.filter { age(it) in 0..120000L }.maxByOrNull { it.elapsedRealtimeNanos }
+        candidates.filter { age(it) in 0..120000L }
+            .minByOrNull { LocationPolicy.fixScore(it.accuracy.toDouble(), age(it)) }
     }
 }

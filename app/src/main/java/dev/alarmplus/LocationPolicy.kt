@@ -6,11 +6,21 @@ object LocationPolicy {
     private const val LEAD_MS = 60_000L
     private const val CALL_OVERHEAD_MS = 1_000L
     private const val MAX_FIX_WAIT_MS = 5_500L
+    const val MIN_RADIUS = 10
+    const val DEFAULT_RADIUS = 100
+    const val MAX_RADIUS = 50000
+
     enum class Mode { INSIDE_ONLY, OUTSIDE_ONLY }
     enum class Decision { RING, WOULD_SKIP }
 
     data class Rule(val mode: Mode, val radiusMeters: Double)
     data class Fix(val distanceMeters: Double, val accuracyMeters: Double, val ageMillis: Long)
+
+    // An unknown condition leaves the other condition in control.
+    fun combine(location: Decision, ringConnected: Boolean?, connected: Boolean?): Decision =
+        if (location == Decision.WOULD_SKIP ||
+            (ringConnected != null && connected != null && ringConnected != connected))
+            Decision.WOULD_SKIP else Decision.RING
 
     fun decide(rule: Rule?, fix: Fix?): Decision {
         if (rule == null || fix == null) return Decision.RING
@@ -27,6 +37,12 @@ object LocationPolicy {
         }
         return if (excluded) Decision.WOULD_SKIP else Decision.RING
     }
+
+    // Lower is better: age penalises staleness, accuracy penalises a wide fix.
+    // A 90 m fresh fix scores 90 s, so a 10 m fix remains preferred for 80 s.
+    private const val ACCURACY_WEIGHT_MS_PER_METER = 1_000.0
+    fun fixScore(accuracyMeters: Double, ageMillis: Long): Double =
+        ageMillis + accuracyMeters * ACCURACY_WEIGHT_MS_PER_METER
 
     // Xiaomi computes the skipped occurrence from the current wall clock. Recheck
     // the live target just before any future action, including after edits or snooze.
